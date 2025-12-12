@@ -18,6 +18,7 @@ enum NMErrorCode
     NM_CONFIG,              // An error occured while setting up the communication channel
     NM_POLL_ERR,            // System-Error occured while polling for new messages
     NM_PARSE_ERR,           // Error occured while parsing kernel message
+    NM_KERNEL_ERR,          // Last operation returned a standard error from kernel
 };
 
 #endif // DECLERATIONS_H
