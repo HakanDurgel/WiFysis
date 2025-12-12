@@ -35,6 +35,8 @@ public:
     CNetlinkInterface();
     virtual ~CNetlinkInterface();
 
+    EWiFiDeviceCapability RemovePendingInterfaceChange(const uint32_t seq);
+
 public slots:
     // CDeviceDiscovery interface
     virtual void DoDiscovery() override;
@@ -55,6 +57,7 @@ private:
     static int NlCb_Valid(struct nl_msg* msg, void* arg);
     static int NlCb_Finish(struct nl_msg* msg, void* arg);
     static int NlCb_Ack(struct nl_msg* msg, void* arg);
+    static int NlCb_Err(struct sockaddr_nl* sock, struct nlmsgerr* err, void* arg);
 
     // Callbacks for netlink-calls
     int HandleMessage(struct nl_msg* msg);
@@ -63,7 +66,7 @@ private:
     NMErrorCode HandleNewInterface(struct nl_msg* msg);
     NMErrorCode HandleDelInterface(struct nl_msg* msg);
     NMErrorCode HandleNewWiphy(struct nl_msg* msg);
-    NMErrorCode HandleReply(struct nl_msg* msg);
+    NMErrorCode HandleError(struct nlmsghdr* msg, const int32_t errCode);
 
     void TidyUp();
 
@@ -72,7 +75,8 @@ private:
     bool                mBulkReadFinished;
     bool                mThreadRunning;
 
-    QMap<int64_t, SWiFiDevice>          mIncompleteInterfaces;
+    QMap<int64_t, SWiFiDevice>              mIncompleteInterfaces;
+    QMap<uint32_t, EWiFiDeviceCapability>   mPendingInterfaceChanges;
 };
 
 #endif

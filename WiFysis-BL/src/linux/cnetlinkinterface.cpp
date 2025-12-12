@@ -19,6 +19,19 @@ CNetlinkInterface::~CNetlinkInterface()
     this->TidyUp();
 }
 
+EWiFiDeviceCapability CNetlinkInterface::RemovePendingInterfaceChange(const uint32_t seq)
+{
+    EWiFiDeviceCapability cap {EWiFiDeviceCapability::UNSPECIFIED};
+
+    if (this->mPendingInterfaceChanges.contains(seq))
+    {
+        cap = this->mPendingInterfaceChanges[seq];
+        this->mPendingInterfaceChanges.remove(seq);
+    }
+
+    return cap;
+}
+
 void CNetlinkInterface::TidyUp()
 {
     this->mThreadRunning = false;
@@ -91,6 +104,9 @@ NMErrorCode CNetlinkInterface::Initialize()
             return NM_CONFIG;
         }
     }
+
+    // Also register an error-callback to check for "real" ack's
+    nl_socket_modify_err_cb(this->mNetlinkSock, NL_CB_CUSTOM, this->NlCb_Err, this);
 
     // Resolve the multicast-groups for the HandleEvent-Method to find out changes in interfaces
     const char* const multicastGrps[] = {"config"};
@@ -192,6 +208,12 @@ NMErrorCode CNetlinkInterface::SetWifiDeviceOpMode(const int64_t interfaceIdx, c
         return NM_UNINITIALIZED;
     }
 
+    if (EWiFiDeviceCapability::UNSPECIFIED == cap)
+    {
+        qWarning("Can't set the interfacetype to 'Unspecified'!");
+        return NM_INVALIDARGS;
+    }
+
     struct nl_msg *msg = nlmsg_alloc();
     if (!msg)
     {
@@ -227,15 +249,31 @@ NMErrorCode CNetlinkInterface::SetWifiDeviceOpMode(const int64_t interfaceIdx, c
 
     // Finally, set the desired interface-type
     nla_put_u32(msg, NL80211_ATTR_IFTYPE, iftype);
-
-    //nla_put_u64(msg, NL80211_ATTR_USRDATA, static_cast<uint64_t>( (static_cast<uint64_t>(nlmsg_hdr(msg)->nlmsg_seq) << 32) | (NL80211_CMD_SET_INTERFACE) ));
+/*
+    nla_put_u64(msg, NL80211_ATTR_USRDATA, static_cast<uint64_t>(
+            (static_cast<uint64_t>(nlmsg_hdr(msg)->nlmsg_seq) << 32) |
+            static_cast<uint32_t>(cap)
+        )
+    );
+*/
 
     NMErrorCode errCode = NM_SUCCESS;
     int sendRet;
+
     if (0 > (sendRet = nl_send_auto(this->mNetlinkSock, msg)))
     {
         qWarning("Wasn't able to send netlink-message (cmd: %d, ret: %d)", NL80211_CMD_SET_INTERFACE, sendRet);
         errCode = NM_COMMERR;
+    }
+    else
+    {
+        uint32_t seq = nlmsg_hdr(msg)->nlmsg_seq;
+        if (this->mPendingInterfaceChanges.contains(seq))
+        {
+            qWarning("Re-Use of sequence %d for pending interface change!", seq);
+        }
+
+        this->mPendingInterfaceChanges.insert(seq, cap);
     }
 
     nlmsg_free(msg);
@@ -279,9 +317,33 @@ int CNetlinkInterface::NlCb_Finish([[maybe_unused]]struct nl_msg* msg, void* arg
     thisPtr->mBulkReadFinished = true;
     return NL_STOP;
 }
-int CNetlinkInterface::NlCb_Ack([[maybe_unused]]struct nl_msg* msg, [[maybe_unused]]void* arg)
+int CNetlinkInterface::NlCb_Ack(struct nl_msg* msg, void* arg)
 {
+    auto thisPtr = static_cast<CNetlinkInterface*>(arg);
+
+    struct nlmsghdr *hdr = nlmsg_hdr(msg);
+    const uint32_t seq = hdr->nlmsg_seq;
+
+    auto cap = thisPtr->RemovePendingInterfaceChange(seq);
+    if (EWiFiDeviceCapability::UNSPECIFIED == cap)
+    {
+        qWarning("Couldn't find a pending interface change with given sequence %d", seq);
+        return NL_STOP;
+    }
+
+    emit thisPtr->listener_WiFiDeviceOpModeChanged(cap);
+
     return NL_OK;
+}
+
+int CNetlinkInterface::NlCb_Err([[maybe_unused]]sockaddr_nl* sock, nlmsgerr* err, void* arg)
+{
+    auto thisPtr = static_cast<CNetlinkInterface*>(arg);
+
+    if (NM_KERNEL_ERR != thisPtr->HandleError(&err->msg, err->error))
+        return NL_OK;
+
+    return NL_STOP;
 }
 
 int CNetlinkInterface::HandleMessage(nl_msg* msg)
@@ -290,13 +352,6 @@ int CNetlinkInterface::HandleMessage(nl_msg* msg)
     struct genlmsghdr* gnlh = static_cast<genlmsghdr*>(nlmsg_data(nlh));
 
     qDebug("NL-Message-Type: %d", nlh->nlmsg_type);
-
-    if (nlh->nlmsg_type == NLMSG_ERROR)
-    {
-        // Reply of a SET-Message
-        this->HandleReply(msg);
-        return NL_OK;
-    }
 
     if (nlh->nlmsg_type != this->mNl80211Id)
         return NL_OK;
@@ -550,22 +605,31 @@ NMErrorCode CNetlinkInterface::HandleNewWiphy(nl_msg *msg)
     return NM_SUCCESS;
 }
 
-NMErrorCode CNetlinkInterface::HandleReply(nl_msg *msg)
+NMErrorCode CNetlinkInterface::HandleError(nlmsghdr *msg, const int32_t errCode)
 {
-    struct nlmsghdr *nlh = nlmsg_hdr(msg);
-    struct genlmsghdr *gnlh = genlmsg_hdr(nlh);
+    auto gnlh = static_cast<genlmsghdr*>(nlmsg_data(msg));
 
-    struct nlattr *tb = static_cast<struct nlattr*>(genlmsg_attrdata(gnlh, 0));
-    int len = genlmsg_attrlen(gnlh, 0);
+    qDebug() << "Netlink-Error: " << strerror(-errCode) << " (" << errCode << ") for CMD " << gnlh->cmd;
 
-    struct nlattr* userdata  = nla_find(tb, len, NL80211_ATTR_USRDATA);
-    if (!userdata)
+    if (NL80211_CMD_SET_INTERFACE == gnlh->cmd)
     {
-        qWarning("Message-Reply doesn't contain userdata - ignore.");
-        return NM_PARSE_ERR;
+        /*
+        struct nlattr *tb = static_cast<struct nlattr*>(genlmsg_attrdata(gnlh, 0));
+        int len = genlmsg_attrlen(gnlh, 0);
+
+        struct nlattr* userdata  = nla_find(tb, len, NL80211_ATTR_USRDATA);
+        if (!userdata)
+        {
+            qWarning("Netlink-Error doesn't contain userdata - ignore.");
+        }
+        else
+        {
+            auto errCookie = nla_get_u64(userdata);
+            uint32_t requestedCapability = errCookie & 0xFFFFFFFF;
+        */
+        emit listener_WiFiDeviceOpModeChanged(EWiFiDeviceCapability::UNSPECIFIED);
+        //}
     }
 
-    struct nlmsgerr* err = static_cast<struct nlmsgerr*>(nlmsg_data(nlh));
-
-    return NM_SUCCESS;
+    return (0 == errCode)? NM_SUCCESS : NM_KERNEL_ERR;
 }

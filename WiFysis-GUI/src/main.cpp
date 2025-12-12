@@ -55,7 +55,7 @@ int main(int argc, char *argv[])
     nwMan.Initialize(netlink);
     nwMan.Run();
 
-    netlink.SetWifiDeviceOpMode(4, EWiFiDeviceCapability::MONITOR);
+    netlink.SetWifiDeviceOpMode(3, EWiFiDeviceCapability::MONITOR);
 
     QQmlApplicationEngine engine;
     engine.load(QUrl(QStringLiteral("qrc:/qml/main.qml")));
