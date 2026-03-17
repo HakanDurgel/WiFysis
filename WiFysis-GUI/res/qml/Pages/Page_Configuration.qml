@@ -1,5 +1,7 @@
 import QtQuick 2.9
 
+import "../Controls" as WiFysisControls
+
 Item {
 
     Column {
@@ -13,10 +15,8 @@ Item {
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
 
-            Text {
-                id: text1
+            WiFysisControls.HeaderText_H1 {
                 text: qsTr("Text")
-                font.pixelSize: 12
             }
         }
     }

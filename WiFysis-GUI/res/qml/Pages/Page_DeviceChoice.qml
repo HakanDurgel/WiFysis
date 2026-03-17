@@ -1,24 +1,30 @@
 import QtQuick 2.9
 
+import "../Theme" as Theme
+import "../Controls" as WiFysisControls
+
 Item {
 
     Column {
         //id: column
         anchors.fill: parent
+        spacing: 32
 
         Item {
-            height: parent.height * 0.1
+            // Seperator
+            height: parent.height * 0.05
             width: parent.width
         }
 
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
 
-            Text {
-                id: text1
-                text: qsTr("Text")
-                font.pixelSize: 12
+            WiFysisControls.HeaderText_H1 {
+                text: qsTr("Choose your WiFi-Device")
+                width: parent.parent.width * 0.5
             }
+
+
         }
     }
 }

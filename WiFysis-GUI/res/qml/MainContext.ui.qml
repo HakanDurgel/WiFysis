@@ -10,24 +10,24 @@ import QtQuick.Layouts 1.3
 
 import "Meta" as Meta
 import "Pages" as Pages
+import "Theme" as Theme
 
 Rectangle {
     id: mainContainer
     anchors.fill: parent
 
-    color: white
+    color: Theme.RedRyder.textColor
 
     gradient: Gradient {
         GradientStop {
             position: 0
-            color: "#370c06"
+            color: Theme.RedRyder.bg_LIGHT
         }
 
         GradientStop {
             position: 1
-            color: "#62231a"
+            color: Theme.RedRyder.bg_DARK
         }
-        //orientation: Gradient.Vertical
     }
 
     antialiasing: true
@@ -39,8 +39,10 @@ Rectangle {
 */
     SwipeView {
         id: pageSwipe
+        currentIndex: 0
         anchors.fill: parent
         interactive: false
+        padding: 12
 
         Pages.Page_DeviceChoice {
             id: page_deviceChoice
@@ -53,6 +55,5 @@ Rectangle {
         Pages.Page_Recording {
             id: page_recording
         }
-
     }
 }
