@@ -3,5 +3,9 @@
         <file>qml/main.qml</file>
         <file>qml/Meta/Constants.qml</file>
         <file>qml/Meta/qmldir</file>
+        <file>qml/Pages/Page_DeviceChoice.qml</file>
+        <file>qml/MainContext.ui.qml</file>
+        <file>qml/Pages/Page_Configuration.qml</file>
+        <file>qml/Pages/Page_Recording.qml</file>
     </qresource>
 </RCC>

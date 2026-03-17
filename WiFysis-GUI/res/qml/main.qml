@@ -13,4 +13,9 @@ ApplicationWindow {
     minimumHeight: Meta.Constants.appHeight
 
     title: qsTr("WiFySys - Wifi Airtracing")
+
+    MainContext {
+        id: mainScreen
+        anchors.centerIn: parent
+    }
 }
