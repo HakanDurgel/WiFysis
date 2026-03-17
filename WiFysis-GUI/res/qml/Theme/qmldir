@@ -1,0 +1,2 @@
+module Theme
+singleton RedRyder 1.0 RedRyder.qml

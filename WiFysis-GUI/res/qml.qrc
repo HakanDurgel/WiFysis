@@ -7,5 +7,10 @@
         <file>qml/MainContext.ui.qml</file>
         <file>qml/Pages/Page_Configuration.qml</file>
         <file>qml/Pages/Page_Recording.qml</file>
+        <file>qml/Theme/qmldir</file>
+        <file>qml/Theme/RedRyder.qml</file>
+        <file>qml/Controls/HeaderText_H1.qml</file>
+        <file>qml/Controls/qmldir</file>
+        <file>Fonts/Roboto.ttf</file>
     </qresource>
 </RCC>
