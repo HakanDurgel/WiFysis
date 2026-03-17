@@ -36,11 +36,9 @@ QML_DESIGNER_IMPORT_PATH = $$PWD/res/qml
 #qnx: target.path = /tmp/$${TARGET}/bin
 #else: unix:!android: target.path = /opt/$${TARGET}/bin
 #!isEmpty(target.path): INSTALLS += target
-LIBS += -L$$OUT_PWD/../WiFysis-BL -lWiFysis-BL
+LIBS += -L$$OUT_PWD/../WiFysis-BL -lWiFysis-BL -lcap
 PRE_TARGETDEPS += $$OUT_PWD/../WiFysis-BL/libWiFysis-BL.a
 
 unix {
-
-    #QMAKE_POST_LINK += sudo setcap cap_net_admin+ep $$OUT_PWD/$$TARGET
 
 }
